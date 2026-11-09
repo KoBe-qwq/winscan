@@ -1,0 +1,7 @@
+# 扫描输出目录与汇总文件
+_reports/
+WinScan_reports/
+inventory.csv
+
+# 临时文件
+*.tmp
