@@ -8,7 +8,8 @@
   "output": {
     "html": true,
     "json": true,
-    "csv": true
+    "csv": true,
+    "agent": true
   },
   "scan": {
     "includeStoreApps": true,

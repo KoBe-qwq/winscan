@@ -4,7 +4,7 @@
 
 **离线 · 免安装 · 不驻留的 Windows 硬件与软件信息采集器**
 
-把整个文件夹拷进 U 盘，双击 `run.bat`，几十秒后自动生成一份可读的 HTML 报告、一份结构化 JSON 和一行可汇总的 CSV 记录。
+把整个文件夹拷进 U 盘，双击 `run.bat`，几十秒后自动生成一份可读的 HTML 报告、一份结构化 JSON、一行可汇总的 CSV 记录，以及一份可直接喂给 AI Agent 的 Markdown 任务书。
 
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)](#运行要求)
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-5391FE?logo=powershell&logoColor=white)](#运行要求)
@@ -26,13 +26,14 @@ WinScan 是一个纯 PowerShell 实现的 Windows 信息采集脚本，面向装
 
 它不安装任何软件、不写注册表、不注册服务、不常驻后台、不访问网络。所有结果都写入脚本所在目录（或你指定的目录），拔掉 U 盘即走，不在目标电脑上留下痕迹。
 
-生成的三份文件：
+生成的四份文件：
 
 | 文件 | 用途 |
 | --- | --- |
 | `report.html` | 单文件自包含报告，双击即可用浏览器打开，支持目录跳转、软件搜索过滤、折叠面板与打印 |
 | `report.json` | 完整结构化数据，字段稳定，便于二次开发或接入资产系统 |
 | `inventory.csv` | 多台电脑追加到同一个 CSV，Excel 直接打开不乱码，适合批量汇总 |
+| `agent-report.md` | 自包含 Markdown 任务书（提示词 + 精简数据 + 输出契约），复制粘贴给任意 AI Agent 即可获得诊断与修复方案 |
 
 ## 功能特性
 
@@ -139,6 +140,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\collector.ps1 -Mode Fast -
 | `-Redact` | 开关 | 关 | 脱敏：序列号、用户名、网络信息打码 |
 | `-NoHtml` | 开关 | 关 | 不生成 HTML |
 | `-NoCsv` | 开关 | 关 | 不追加 CSV 汇总 |
+| `-NoAgent` | 开关 | 关 | 不生成 Agent Markdown 报告 |
 
 示例：只生成 JSON，用于接入资产系统。
 
@@ -155,7 +157,8 @@ _reports/
 ├── inventory.csv                     # 多机汇总（每次运行追加一行）
 └── DESKTOP-8A3F2K_20261109_143022/   # 单机报告目录
     ├── report.html                   # 可视化报告
-    └── report.json                   # 结构化数据
+    ├── report.json                   # 结构化数据
+    └── agent-report.md               # AI Agent 任务书（提示词 + 精简数据）
 ```
 
 ### HTML 报告
@@ -194,6 +197,21 @@ _reports/
 
 `扫描时间`、`主机名`、`使用人`、`厂商`、`型号`、`序列号`、`机箱`、`操作系统`、`版本`、`CPU`、`核心/线程`、`内存GB`、`显卡`、`硬盘`、`磁盘用量`、`杀毒软件`、`AI软件`、`管理员`、`报告目录`
 
+### Agent 报告
+
+`agent-report.md` 是一份自包含的 Markdown 文件，专为"喂给 AI Agent"设计。文件分四段：
+
+1. **提示词**：告诉 Agent 扮演 Windows 运维专家，基于数据诊断问题并输出修复方案
+2. **数据说明**：采集时间、模式、脱敏状态等元信息
+3. **精简数据**：从完整 JSON 中裁剪出诊断所需的字段（约 10KB），软件清单只保留数量和运行时
+4. **输出契约**：要求 Agent 按固定结构回答（结论摘要 → 问题清单 → 修复方案 → 补充信息）
+
+**使用方式**：打开 `agent-report.md` → 全选复制 → 粘贴给任意 AI Agent（ChatGPT / Claude / Copilot / Trae 等）。
+
+**脱敏策略**：Agent 文件**始终强制脱敏**（序列号/MAC/IP/主机名/用户名打码），与 `-Redact` 开关无关。因为 Agent 文件大概率会被上传到云端 AI 服务。
+
+可通过 `-NoAgent` 参数或 `config.json` 中 `output.agent: false` 关闭此输出。
+
 ## 配置说明
 
 所有可调项集中在 `config.json`。文件缺失或损坏时脚本会使用内置默认配置，不会中断运行。
@@ -203,7 +221,7 @@ _reports/
 | `privacy.redactSerial` | bool | 序列号等硬件标识脱敏 |
 | `privacy.redactNetwork` | bool | MAC、IP、主机名等网络信息脱敏 |
 | `privacy.redactUser` | bool | 用户名、域信息脱敏 |
-| `output.html` / `output.json` / `output.csv` | bool | 控制三种输出是否生成 |
+| `output.html` / `output.json` / `output.csv` / `output.agent` | bool | 控制四种输出是否生成 |
 | `scan.includeStoreApps` | bool | 是否枚举 Microsoft Store 应用 |
 | `scan.includeStartup` | bool | 是否枚举开机启动项 |
 | `scan.modelFileScan` | bool | 是否扫描本地大模型文件（`.gguf`/`.safetensors` 等） |

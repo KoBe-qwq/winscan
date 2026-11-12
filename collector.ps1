@@ -18,7 +18,8 @@ param(
     [switch]$NoPause,
     [switch]$Redact,
     [switch]$NoHtml,
-    [switch]$NoCsv
+    [switch]$NoCsv,
+    [switch]$NoAgent
 )
 
 # ============================================================
@@ -173,7 +174,7 @@ function New-DefaultConfig {
     $json = @'
 {
   "privacy": { "redactSerial": false, "redactNetwork": false, "redactUser": false },
-  "output": { "html": true, "json": true, "csv": true },
+  "output": { "html": true, "json": true, "csv": true, "agent": true },
   "scan": { "includeStoreApps": true, "includeStartup": true, "modelFileScan": true, "modelScanSeconds": 15, "modelScanDepth": 3 },
   "aiKeywords": [
     {"pattern":"Ollama","name":"Ollama","category":"本地推理"},
@@ -1924,6 +1925,305 @@ function Write-JsonReport {
 }
 
 # ============================================================
+#  Agent 报告（自包含 Markdown：提示词 + 精简数据 + 输出契约）
+# ============================================================
+function Protect-AgentField {
+    # 强制脱敏：无论 -Redact 是否开启，Agent 文件中的敏感字段始终打码。
+    # 已含 * 的值说明已被 -Redact 处理过，直接返回避免二次打码。
+    param([object]$Value)
+    $s = [string]$Value
+    if ($s -eq '') { return '' }
+    if ($s -match '\*') { return $s }
+    return (Mask-Text $s)
+}
+
+function Protect-AgentIp {
+    param([object]$Value)
+    $s = [string]$Value
+    if ($s -eq '') { return '' }
+    if ($s -match '\*') { return $s }
+    # IPv4：保留前两段判断网络类型，后两段打码
+    if ($s -match '^(\d{1,3}\.\d{1,3})\.\d{1,3}\.\d{1,3}$') { return ($Matches[1] + '.*.*') }
+    # IPv6：只保留前缀
+    if ($s.Contains(':')) { return ($s.Split(':')[0] + ':****') }
+    return (Mask-Text $s)
+}
+
+function New-AgentReport {
+    param($Report, [string]$Path)
+
+    $m = $Report.meta
+    $sb = New-Object System.Text.StringBuilder
+    $nl = "`r`n"
+
+    function A([string]$line) { [void]$sb.Append($line + $nl) }
+
+    # ---- 第一部分：提示词 ----
+    A '# WinScan 体检报告 → 给 AI Agent 的任务书'
+    A ''
+    A '> **使用方式**：把本文件全文复制粘贴给任意 AI Agent（ChatGPT / Claude / Copilot / Trae 等），即可获得诊断与修复方案。'
+    A ''
+    A '---'
+    A ''
+    A '## 第一部分：角色与任务（给 Agent 的提示词）'
+    A ''
+    A '你是资深 Windows 运维与硬件诊断专家。以下是一台真实 Windows 电脑的离线采集数据，由 WinScan 工具生成。请基于且仅基于这些数据完成诊断。'
+    A ''
+    A '### 任务'
+    A '1. 找出影响稳定性、性能、安全的问题，按 P0（严重）/P1（警告）/P2（建议）分级'
+    A '2. 每个问题给出：根因分析 → 修复步骤（含具体命令或界面路径）→ 风险标注'
+    A '3. 数据缺失时不要臆造，明确写「未采集」，并给出补充采集命令'
+    A '4. 命令需兼容 Windows PowerShell 5.1，标注是否需管理员权限'
+    A ''
+    A '### 约束'
+    A '- 仅依据提供的数据，不要假设未提及的硬件或软件存在'
+    A '- 涉及数据操作（格式化、清盘、改注册表）必须标注风险并要求二次确认'
+    A '- 引用数据依据（「因为报告显示 X，所以建议 Y」），减少幻觉'
+    A '- 如果机器完全健康，输出「未发现问题」并给可选优化建议'
+    A ''
+    A '---'
+    A ''
+
+    # ---- 第二部分：数据说明 ----
+    A '## 第二部分：数据说明'
+    A ''
+    A '| 项目 | 值 |'
+    A '|---|---|'
+    A ('| 采集时间 | ' + [string]$m.scanTimeLocal + ' |')
+    A ('| 采集模式 | ' + [string]$m.mode + '（Full=完整 / Fast=快速） |')
+    A ('| 管理员权限 | ' + $(if ($m.isAdmin) { '是' } else { '否' }) + ' |')
+    A '| 数据脱敏 | 是（序列号/MAC/IP/主机名/用户名已打码） |'
+    A ('| 采集耗时 | ' + [string]$m.durationSec + ' 秒 |')
+    A ''
+    A '> 完整软件清单、Store 应用列表等原始数据在同目录 report.json 中，如需请向用户索取。'
+    A ''
+    A '---'
+    A ''
+
+    # ---- 第三部分：机器数据 ----
+    A '## 第三部分：机器数据'
+    A ''
+
+    # 整机
+    $s = $Report.system
+    A '### 整机'
+    A ('- 厂商：' + [string]$s.manufacturer)
+    A ('- 型号：' + [string]$s.model)
+    A ('- 序列号：' + (Protect-AgentField $s.serial))
+    A ('- 机箱类型：' + [string]$s.chassisType)
+    $bios = $s.bios
+    A ('- BIOS：' + [string]$bios.vendor + ' ' + [string]$bios.version + '（' + [string]$bios.releaseDate + '）')
+    $board = $s.board
+    A ('- 主板：' + [string]$board.manufacturer + ' ' + [string]$board.product)
+    A ''
+
+    # 操作系统
+    $o = $Report.os
+    A '### 操作系统'
+    A ('- 版本：' + [string]$o.caption + '（Build ' + [string]$o.build + '，' + [string]$o.arch + '）')
+    A ('- 安装日期：' + [string]$o.installDate)
+    A ('- 上次启动：' + [string]$o.lastBoot + '（运行 ' + [string]$o.uptimeHours + ' 小时）')
+    A ('- 激活状态：' + [string]$o.activation)
+    $hfCount = 0
+    try { $hfCount = [int]$o.hotfixCount } catch { }
+    $hfTop = @()
+    foreach ($h in @($o.hotfixes) | Select-Object -First 3) { $hfTop += ([string]$h.id + '（' + [string]$h.date + '）') }
+    A ('- 补丁：共 ' + $hfCount + ' 个，最近：' + ($hfTop -join '、'))
+    A ''
+
+    # 处理器
+    A '### 处理器'
+    foreach ($c in @($Report.cpu)) {
+        A ('- ' + [string]$c.name + '，' + [string]$c.cores + ' 核 ' + [string]$c.threads + ' 线程，基准 ' + [string]$c.maxClockMHz + ' MHz')
+    }
+    A ''
+
+    # 内存
+    $mem = $Report.memory
+    A '### 内存'
+    A ('- 总容量：' + [string]$mem.totalGB + ' GB（' + [string]$mem.moduleCount + ' 条）')
+    foreach ($mod in @($mem.modules)) {
+        A ('  - ' + [string]$mod.manufacturer + ' ' + [string]$mod.sizeGB + 'GB ' + [string]$mod.type + ' ' + [string]$mod.configuredMHz + 'MHz（' + [string]$mod.slot + '）')
+    }
+    A ''
+
+    # 显卡
+    A '### 显卡'
+    foreach ($g in @($Report.gpu)) {
+        $line = '- ' + [string]$g.name
+        if ($null -ne $g.vramGB) { $line += '，显存 ' + [string]$g.vramGB + 'GB' }
+        $line += '，驱动 ' + [string]$g.driverVersion + '（' + [string]$g.driverDate + '）'
+        if ([string]$g.resolution -ne '') { $line += '，分辨率 ' + [string]$g.resolution }
+        A $line
+    }
+    A ''
+
+    # 存储
+    $st = $Report.storage
+    A '### 存储'
+    foreach ($d in @($st.physicalDisks)) {
+        $line = '- 磁盘' + [string]$d.index + '：' + [string]$d.model
+        $line += '（' + [string]$d.media + '/' + [string]$d.bus + '），' + [string]$d.sizeText
+        $line += '，健康：' + [string]$d.health
+        if ([string]$d.operational -ne '') { $line += '，状态：' + [string]$d.operational }
+        A $line
+    }
+    foreach ($v in @($st.volumes)) {
+        $code = -1
+        try { $code = [int]$v.driveTypeCode } catch { }
+        if ($code -eq 4 -or $code -eq 5) { continue }
+        $line = '- ' + [string]$v.letter + '：' + [string]$v.usedText + '/' + [string]$v.totalText
+        if ($null -ne $v.usedPercent) { $line += '（' + [string]$v.usedPercent + '%）' }
+        $line += '，' + [string]$v.fs
+        if ([string]$v.label -ne '') { $line += '，卷标：' + [string]$v.label }
+        A $line
+    }
+    A ''
+
+    # 网络
+    A '### 网络'
+    foreach ($n in @($Report.network)) {
+        $ip4 = @(); foreach ($ip in @($n.ipv4)) { $ip4 += (Protect-AgentIp $ip) }
+        $gw = @(); foreach ($g in @($n.gateway)) { $gw += (Protect-AgentIp $g) }
+        $dns = @(); foreach ($d in @($n.dns)) { $dns += (Protect-AgentIp $d) }
+        $line = '- ' + [string]$n.name + '：' + [string]$n.type
+        $line += '，IPv4=' + ($ip4 -join '/')
+        if ($gw.Count -gt 0) { $line += '，网关=' + ($gw -join '/') }
+        if ($dns.Count -gt 0) { $line += '，DNS=' + ($dns -join '/') }
+        if ($null -ne $n.speedMbps) { $line += '，速率=' + [string]$n.speedMbps + 'Mbps' }
+        A $line
+    }
+    A ''
+
+    # 安全
+    $sec = $Report.security
+    A '### 安全'
+    $avNames = @()
+    foreach ($a in @($sec.antivirus)) {
+        $en = ''
+        if ($null -ne $a.enabled) { $en = $(if ($a.enabled) { '启用' } else { '禁用' }) }
+        $avNames += ([string]$a.name + $(if ($en -ne '') { '（' + $en + '）' } else { '' }))
+    }
+    A ('- 杀毒软件：' + ($avNames -join '、'))
+    $def = $sec.defender
+    if ($def.available) {
+        $defLine = '- Defender：'
+        $defLine += $(if ($def.antivirusEnabled) { '已启用' } else { '已禁用' })
+        if ($def.realTimeProtection) { $defLine += '，实时防护开启' } else { $defLine += '，实时防护关闭' }
+        if ([string]$def.note -ne '') { $defLine += '（' + [string]$def.note + '）' }
+        A $defLine
+    }
+    $fw = $sec.firewall
+    if ($fw.available) {
+        A ('- 防火墙：域=' + $fw.domain + ' / 专用=' + $fw.private + ' / 公用=' + $fw.public)
+    }
+    A ('- Secure Boot：' + [string]$sec.secureBoot)
+    $tpm = $sec.tpm
+    if ($tpm.present) {
+        $tpmLine = '- TPM：存在'
+        if ($tpm.enabled) { $tpmLine += '，已启用' }
+        if ($tpm.activated) { $tpmLine += '，已激活' }
+        A $tpmLine
+    } else { A '- TPM：未检测到' }
+    $blParts = @()
+    foreach ($b in @($sec.bitlocker)) { $blParts += ([string]$b.mountPoint + '=' + [string]$b.protection) }
+    if ($blParts.Count -gt 0) { A ('- BitLocker：' + ($blParts -join '、')) }
+    $uac = $sec.uac
+    if ($null -ne $uac -and [string]$uac.levelText -ne '') { A ('- UAC：' + [string]$uac.levelText) }
+    A ''
+
+    # 软件概况
+    $sw = $Report.software
+    A '### 软件概况'
+    A ('- 已安装软件：' + [string]$sw.total + ' 个（完整清单见 report.json）')
+    A ('- Store 应用：' + [string]$sw.storeAppCount + ' 个')
+    $rtNames = @()
+    foreach ($rt in @($sw.runtimes)) { $rtNames += ([string]$rt.name + ' ' + [string]$rt.version) }
+    if ($rtNames.Count -gt 0) { A ('- 运行时：' + ($rtNames -join '、')) }
+    A ''
+
+    # AI 软件
+    $aiArr = @($Report.ai)
+    if ($aiArr.Count -gt 0) {
+        A '### AI 软件'
+        foreach ($a in $aiArr) {
+            $line = '- ' + [string]$a.name + '（' + [string]$a.category + '）'
+            if ([string]$a.version -ne '') { $line += '，版本 ' + [string]$a.version }
+            $line += '，置信度 ' + [string]$a.confidence
+            A $line
+        }
+        A ''
+    }
+
+    # 外设
+    $per = $Report.peripherals
+    A '### 外设'
+    $monParts = @()
+    foreach ($mon in @($per.monitors)) { $monParts += ([string]$mon.manufacturer + ' ' + [string]$mon.name) }
+    if ($monParts.Count -gt 0) { A ('- 显示器：' + ($monParts -join '、')) }
+    $bat = $per.battery
+    if ($bat.present) {
+        $batLine = '- 电池：' + [string]$bat.name + '，电量 ' + [string]$bat.chargePercent + '%'
+        if ($null -ne $bat.healthPercent) { $batLine += '，健康度 ' + [string]$bat.healthPercent + '%' }
+        A $batLine
+    }
+    $pdArr = @($per.problemDevices)
+    if ($pdArr.Count -gt 0) {
+        A ('- 异常设备：' + $pdArr.Count + ' 个')
+        foreach ($pd in $pdArr) {
+            A ('  - ' + [string]$pd.name + '（' + [string]$pd.desc + '，错误码 ' + [string]$pd.code + '）')
+        }
+    } else { A '- 异常设备：无' }
+    A ''
+
+    # 启动项
+    $suArr = @($per.startup)
+    if ($suArr.Count -gt 0) {
+        A '### 启动项'
+        $suShow = $suArr | Select-Object -First 50
+        foreach ($su in $suShow) {
+            A ('- ' + [string]$su.name + '：' + [string]$su.command)
+        }
+        if ($suArr.Count -gt 50) { A ('（共 ' + $suArr.Count + ' 条，仅显示前 50 条）') }
+        A ''
+    }
+
+    # 采集日志
+    $errs = @($Report.errors)
+    $warns = @($Report.warnings)
+    A '### 采集日志'
+    A ('- 错误：' + $errs.Count + ' 个')
+    foreach ($e in $errs) { A ('  - ' + [string]$e.collector + '：' + [string]$e.message) }
+    A ('- 警告：' + $warns.Count + ' 个')
+    foreach ($w in $warns) { A ('  - ' + [string]$w.collector + '：' + [string]$w.message) }
+    A ''
+    A '---'
+    A ''
+
+    # ---- 第四部分：输出契约 ----
+    A '## 第四部分：输出格式要求'
+    A ''
+    A '请严格按以下结构输出：'
+    A ''
+    A '### 一、结论摘要'
+    A '（3 行以内，概括机器整体状况）'
+    A ''
+    A '### 二、问题清单'
+    A '| 级别 | 问题 | 数据依据 |'
+    A '|---|---|---|'
+    A '| P0/P1/P2 | … | … |'
+    A ''
+    A '### 三、逐项修复方案'
+    A '（每个问题：根因 → 步骤 → 命令 → 风险）'
+    A ''
+    A '### 四、需要补充的信息'
+    A '（列出需要用户额外提供的数据或操作）'
+
+    [System.IO.File]::WriteAllText($Path, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
+    return $Path
+}
+
+# ============================================================
 #  CSV 汇总（多台电脑追加到同一个 inventory.csv）
 # ============================================================
 function ConvertTo-CsvCell {
@@ -2829,11 +3129,13 @@ function Invoke-Main {
         -Ai $ai -Peripheral $peripheral -Duration $totalSw.Elapsed.TotalSeconds
 
     $outCfg = Get-Cfg $script:Config 'output' $null
-    $doHtml = [bool](Get-Cfg $outCfg 'html' $true)
-    $doJson = [bool](Get-Cfg $outCfg 'json' $true)
-    $doCsv  = [bool](Get-Cfg $outCfg 'csv' $true)
-    if ($NoHtml) { $doHtml = $false }
-    if ($NoCsv)  { $doCsv = $false }
+    $doHtml  = [bool](Get-Cfg $outCfg 'html' $true)
+    $doJson  = [bool](Get-Cfg $outCfg 'json' $true)
+    $doCsv   = [bool](Get-Cfg $outCfg 'csv' $true)
+    $doAgent = [bool](Get-Cfg $outCfg 'agent' $true)
+    if ($NoHtml)  { $doHtml = $false }
+    if ($NoCsv)   { $doCsv = $false }
+    if ($NoAgent) { $doAgent = $false }
 
     Write-Section '生成报告'
     $written = @()
@@ -2870,6 +3172,17 @@ function Invoke-Main {
         } catch {
             Add-Err 'json' $_.Exception.Message
             Write-Log ('  [!!] JSON 写入失败：' + $_.Exception.Message) 'Yellow'
+        }
+    }
+
+    if ($doAgent) {
+        try {
+            $p = New-AgentReport -Report $report -Path (Join-Path $reportDir 'agent-report.md')
+            $written += $p
+            Write-Log ('  [OK] ' + $p) 'DarkGreen'
+        } catch {
+            Add-Err 'agent' $_.Exception.Message
+            Write-Log ('  [!!] Agent 报告生成失败：' + $_.Exception.Message) 'Yellow'
         }
     }
 
