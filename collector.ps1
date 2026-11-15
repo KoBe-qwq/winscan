@@ -341,6 +341,15 @@ function Get-ChassisName {
     return ('未知(' + $Code + ')')
 }
 
+# 已知的便携机型（本身就不该被判为台式机）
+function Test-PortableChassis {
+    param([object]$Code)
+    if ($null -eq $Code) { return $false }
+    $c = -1
+    try { $c = [int]$Code } catch { return $false }
+    return (@(8, 9, 10, 11, 14, 25, 26, 27) -contains $c)
+}
+
 # ============================================================
 #  系统 / 主板
 # ============================================================
@@ -359,6 +368,20 @@ function Get-SystemFacts {
             $chassisCode = [int]$codes[0]
             $chassisName = Get-ChassisName $chassisCode
         }
+    }
+
+    # 电池兜底：部分笔记本固件把机箱类型错报为台式机（3/4/6/7 等）。
+    # 只要检测到内置电池、且机箱类型不属于已知便携机型，就判定为笔记本。
+    if (-not (Test-PortableChassis $chassisCode)) {
+        $hasBattery = $false
+        foreach ($bat in @(Get-WmiSafe -Class Win32_Battery -Optional)) {
+            $batName = ''
+            try { $batName = [string]$bat.Name } catch { }
+            if ($batName -match 'UPS|不间断') { continue }
+            $hasBattery = $true
+            break
+        }
+        if ($hasBattery) { $chassisName = '笔记本' }
     }
 
     $manufacturer = ''
