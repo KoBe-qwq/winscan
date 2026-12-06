@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WinScan signed preview: mark + wordmark + designer signature on warm off-white card -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 720" width="800" height="720">
+  <defs>
+    <style>
+      .frame { fill: none; stroke: #0A2540; stroke-width: 22; stroke-linejoin: round; }
+      .scan  { stroke: #1FC9A8; stroke-width: 16; stroke-linecap: round; }
+      .node  { fill: #0A2540; }
+      .word  { fill: #0A2540; font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 700; font-size: 76px; letter-spacing: -1px; }
+      .sub   { fill: #1FC9A8; font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 600; font-size: 20px; letter-spacing: 6px; }
+      .sign  { fill: #8a8378; font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 500; font-size: 22px; letter-spacing: 2px; }
+    </style>
+  </defs>
+
+  <rect width="800" height="720" fill="#F4EFE4"/>
+
+  <!-- mark -->
+  <g transform="translate(144,70)">
+    <path class="frame" d="M 110,240 L 110,162 A 52,52 0 0 1 162,110 L 350,110 A 52,52 0 0 1 402,162 L 402,240"/>
+    <path class="frame" d="M 110,272 L 110,350 A 52,52 0 0 1 162,402 L 350,402 A 52,52 0 0 1 402,350 L 402,272"/>
+    <line class="scan" x1="98" y1="256" x2="414" y2="256"/>
+    <circle class="node" cx="196" cy="256" r="24"/>
+    <circle class="node" cx="256" cy="256" r="24"/>
+    <circle class="node" cx="316" cy="256" r="24"/>
+  </g>
+
+  <text class="word" x="400" y="560" text-anchor="middle">WinScan</text>
+  <text class="sub" x="400" y="600" text-anchor="middle">SYSTEM INFO SCANNER</text>
+  <text class="sign" x="400" y="668" text-anchor="middle">designed by Kevin Yu</text>
+</svg>

@@ -19,7 +19,8 @@ param(
     [switch]$Redact,
     [switch]$NoHtml,
     [switch]$NoCsv,
-    [switch]$NoAgent
+    [switch]$NoAgent,
+    [switch]$MachineReadable
 )
 
 # ============================================================
@@ -34,6 +35,8 @@ $script:Warnings      = New-Object System.Collections.ArrayList
 $script:WmiCache      = @{}
 $script:Quiet         = [bool]$Silent
 $script:Redacted      = [bool]$Redact
+$script:MachineReadable = [bool]$MachineReadable
+if ($script:MachineReadable) { $script:Quiet = $true }
 $script:HasCim        = $false
 $script:IsAdmin       = $false
 $script:Is64          = $false
@@ -58,14 +61,30 @@ function Add-Warn {
     [void]$script:Warnings.Add([ordered]@{ collector = $Collector; message = $Message })
 }
 
+# 机器可读输出：向 stdout 写入一行 JSON，供 UI（WinScan.App）实时解析。
+# 仅在 -MachineReadable 时生效；默认完全不影响原始终端输出。
+function Emit-Machine {
+    param([hashtable]$Data)
+    if (-not $script:MachineReadable) { return }
+    try {
+        $Data['t'] = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
+        [Console]::Out.WriteLine((ConvertTo-Json $Data -Compress -Depth 8))
+    } catch { }
+}
+
 function Write-Log {
     param([string]$Text, [string]$Color = 'Gray')
+    if ($script:MachineReadable) {
+        if ($Text -ne '') { Emit-Machine @{ type = 'log'; text = $Text; color = $Color } }
+        return
+    }
     if ($script:Quiet) { return }
     Write-Host $Text -ForegroundColor $Color
 }
 
 function Write-Section {
     param([string]$Text)
+    if ($script:MachineReadable) { Emit-Machine @{ type = 'section'; name = $Text }; return }
     if ($script:Quiet) { return }
     Write-Host ''
     Write-Host ('  ' + $Text) -ForegroundColor Cyan
@@ -75,11 +94,14 @@ $script:StepIndex = 0
 function Invoke-Step {
     param([string]$Name, [scriptblock]$Block)
     $script:StepIndex++
+    Emit-Machine @{ type = 'step'; index = $script:StepIndex; name = $Name; status = 'running' }
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $result = & $Block
         $sw.Stop()
-        if (-not $script:Quiet) {
+        if ($script:MachineReadable) {
+            Emit-Machine @{ type = 'step'; index = $script:StepIndex; name = $Name; status = 'ok'; sec = [math]::Round($sw.Elapsed.TotalSeconds, 2) }
+        } elseif (-not $script:Quiet) {
             Write-Host ('  [{0,2}] {1,-22}' -f $script:StepIndex, $Name) -NoNewline -ForegroundColor Gray
             Write-Host ('OK   {0:N2}s' -f $sw.Elapsed.TotalSeconds) -ForegroundColor DarkGreen
         }
@@ -87,7 +109,9 @@ function Invoke-Step {
     } catch {
         $sw.Stop()
         Add-Err $Name $_.Exception.Message
-        if (-not $script:Quiet) {
+        if ($script:MachineReadable) {
+            Emit-Machine @{ type = 'step'; index = $script:StepIndex; name = $Name; status = 'fail'; sec = [math]::Round($sw.Elapsed.TotalSeconds, 2); message = $_.Exception.Message }
+        } elseif (-not $script:Quiet) {
             Write-Host ('  [{0,2}] {1,-22}' -f $script:StepIndex, $Name) -NoNewline -ForegroundColor Gray
             Write-Host ('FAIL ' + $_.Exception.Message) -ForegroundColor Yellow
         }
@@ -3111,6 +3135,7 @@ function Invoke-Main {
     $baseDir = Resolve-OutputDir $OutDir
     $reportDir = New-MachineFolder $baseDir $hostName
 
+    Emit-Machine @{ type = 'start'; mode = $Mode; outDir = $reportDir; isAdmin = $script:IsAdmin; hostname = $hostName }
     Write-Log ''
     Write-Log ('  主机名     : ' + $hostName) 'White'
     Write-Log ('  当前用户   : ' + [string]$env:USERNAME) 'White'
@@ -3209,6 +3234,7 @@ function Invoke-Main {
         }
     }
 
+    Emit-Machine @{ type = 'report'; dir = $reportDir; files = @($written) }
     Write-Section '完成'
     Write-Log ('  总耗时     : ' + [math]::Round($totalSw.Elapsed.TotalSeconds, 2) + ' 秒') 'White'
     Write-Log ('  错误 / 警告: ' + $script:Errors.Count.ToString() + ' / ' + $script:Warnings.Count.ToString()) 'White'
@@ -3216,6 +3242,8 @@ function Invoke-Main {
     if ($script:Errors.Count -gt 0) {
         Write-Log '  提示       : 存在采集失败项，详见报告中的「采集日志」章节。' 'Yellow'
     }
+
+    Emit-Machine @{ type = 'done'; ok = ($script:Errors.Count -eq 0); errors = $script:Errors.Count; warnings = $script:Warnings.Count; sec = [math]::Round($totalSw.Elapsed.TotalSeconds, 2); dir = $reportDir }
 
     if (-not $NoPause -and -not $Silent) {
         $interactive = $true
@@ -3234,8 +3262,11 @@ if ($MyInvocation.InvocationName -ne '.') {
     try {
         $exitCode = Invoke-Main
     } catch {
-        Write-Host ''
-        Write-Host ('  [严重错误] ' + $_.Exception.Message) -ForegroundColor Red
+        Emit-Machine @{ type = 'fatal'; message = $_.Exception.Message }
+        if (-not $script:MachineReadable) {
+            Write-Host ''
+            Write-Host ('  [严重错误] ' + $_.Exception.Message) -ForegroundColor Red
+        }
         try { Write-Host ($_.ScriptStackTrace) -ForegroundColor DarkGray } catch { }
         $exitCode = 1
         if (-not $NoPause -and -not $Silent) {

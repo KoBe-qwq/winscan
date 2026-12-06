@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>WinScan Logo 预览</title>
+<style>
+  body { margin:0; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; background:#E9E4D8; }
+  .wrap { display:flex; flex-direction:column; align-items:center; gap:40px; padding:48px; }
+  .card { background:#F4EFE4; border-radius:18px; padding:40px 56px; box-shadow:0 8px 30px rgba(10,37,64,.15); display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .dark { background:#0A2540; }
+  .sign { font-size:13px; color:#8a8378; letter-spacing:1px; }
+  .dark .sign { color:#7FB8AD; }
+  h2 { color:#0A2540; margin:0 0 8px; }
+  .row { display:flex; gap:24px; align-items:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2>WinScan · Logo 矢量预览（方向 A）</h2>
+
+  <div class="card">
+    <img src="logo-full.svg" width="300" alt="full logo">
+    <div class="sign">米白底 · 完整标志 + 字标</div>
+  </div>
+
+  <div class="card dark">
+    <img src="logo-full.svg" width="300" alt="full logo dark" style="filter:brightness(0) invert(1);">
+    <div class="sign">深色底反白效果</div>
+  </div>
+
+  <div class="row">
+    <div class="card"><img src="logo-mark.svg" width="96" alt="icon"><div class="sign">应用图标 96px</div></div>
+    <div class="card"><img src="logo-mark.svg" width="48" alt="icon"><div class="sign">48px</div></div>
+    <div class="card"><img src="logo-mark.svg" width="24" alt="icon"><div class="sign">24px</div></div>
+  </div>
+
+  <div class="card" style="position:relative;">
+    <img src="logo-full.svg" width="240" alt="signed">
+    <div class="sign" style="margin-top:8px;">designed by Kevin Yu</div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WinScan logo mark (direction A: scan window). Vector, transparent background. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <style>
+      .frame { fill: none; stroke: #0A2540; stroke-width: 22; stroke-linejoin: round; }
+      .scan  { stroke: #1FC9A8; stroke-width: 16; stroke-linecap: round; }
+      .node  { fill: #0A2540; }
+    </style>
+  </defs>
+
+  <!-- upper half of the rounded window frame (left notch at y=240 -> right notch at y=240) -->
+  <path class="frame" d="M 110,240 L 110,162 A 52,52 0 0 1 162,110 L 350,110 A 52,52 0 0 1 402,162 L 402,240"/>
+  <!-- lower half of the rounded window frame (left notch at y=272 -> right notch at y=272) -->
+  <path class="frame" d="M 110,272 L 110,350 A 52,52 0 0 1 162,402 L 350,402 A 52,52 0 0 1 402,350 L 402,272"/>
+
+  <!-- scan line sweeping through the window -->
+  <line class="scan" x1="98" y1="256" x2="414" y2="256"/>
+
+  <!-- three data nodes on the scan line -->
+  <circle class="node" cx="196" cy="256" r="24"/>
+  <circle class="node" cx="256" cy="256" r="24"/>
+  <circle class="node" cx="316" cy="256" r="24"/>
+</svg>

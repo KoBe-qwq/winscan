@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace>WinScan</RootNamespace>
+    <AssemblyName>WinScan</AssemblyName>
+    <Version>1.1.0</Version>
+    <FileVersion>1.1.0.0</FileVersion>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <Company>Kevin Yu</Company>
+    <Product>WinScan</Product>
+    <Copyright>Copyright © 2026 Kevin Yu</Copyright>
+    <Description>WinScan — 离线、免安装的 Windows 硬件与软件信息采集器（桌面版）</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 采集引擎与配置：随应用一起输出，运行时从 exe 同目录读取 -->
+    <Content Include="..\collector.ps1" Link="collector.ps1">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\config.json" Link="config.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\run.bat" Link="run.bat">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\logo-full.png" />
+    <Resource Include="Assets\icon-256.png" />
+  </ItemGroup>
+
+</Project>
