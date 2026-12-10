@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:WinScan.ViewModels"
+        xmlns:views="clr-namespace:WinScan.Views"
         Title="WinScan" Height="780" Width="1120" MinHeight="640" MinWidth="920"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBrush}"
@@ -83,14 +84,25 @@
         </StackPanel>
       </StackPanel>
 
-      <Border Grid.Column="2" Background="{StaticResource CardBrush}" CornerRadius="20" Padding="12,5"
-              VerticalAlignment="Center" SnapsToDevicePixels="True">
-        <TextBlock Text="v1.1.0 桌面版" Style="{StaticResource MutedText}"/>
-      </Border>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Content="采集" Style="{StaticResource NavButton}" Margin="0,0,6,0"
+                Command="{Binding NavGoCommand}" CommandParameter="scan"/>
+        <Button Content="历史" Style="{StaticResource NavButton}" Margin="0,0,6,0"
+                Command="{Binding NavGoCommand}" CommandParameter="history"/>
+        <Button Content="对比" Style="{StaticResource NavButton}" Margin="0,0,6,0"
+                Command="{Binding NavGoCommand}" CommandParameter="compare"/>
+        <Button Content="汇总" Style="{StaticResource NavButton}" Margin="0,0,6,0"
+                Command="{Binding NavGoCommand}" CommandParameter="summary"/>
+        <Button Content="设置" Style="{StaticResource NavButton}"
+                Command="{Binding NavGoCommand}" CommandParameter="settings"/>
+      </StackPanel>
     </Grid>
 
-    <!-- ===== 主区域 ===== -->
+    <!-- ===== 主区域：五页切换 ===== -->
     <Grid Grid.Row="1">
+
+      <!-- 采集页（原内容） -->
+      <Grid Visibility="{Binding IsPageScan, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="330"/>
         <ColumnDefinition Width="18"/>
@@ -250,6 +262,23 @@
           </ListBox>
         </Grid>
       </Border>
+      </Grid>
+
+      <!-- 历史页 -->
+      <views:HistoryPage DataContext="{Binding History}"
+                          Visibility="{Binding DataContext.IsPageHistory, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}"/>
+
+      <!-- 对比页 -->
+      <views:ComparePage DataContext="{Binding Compare}"
+                          Visibility="{Binding DataContext.IsPageCompare, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}"/>
+
+      <!-- 汇总页 -->
+      <views:SummaryPage DataContext="{Binding Summary}"
+                          Visibility="{Binding DataContext.IsPageSummary, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}"/>
+
+      <!-- 设置页 -->
+      <views:SettingsPage DataContext="{Binding Settings}"
+                          Visibility="{Binding DataContext.IsPageSettings, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}"/>
     </Grid>
 
     <!-- ===== 底部：署名 ===== -->

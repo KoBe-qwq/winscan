@@ -1,0 +1,212 @@
+<UserControl x:Class="WinScan.Views.ComparePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="4,2,4,16">
+      <TextBlock Text="两次扫描对比" Style="{StaticResource Title}" FontSize="18" Margin="0,0,0,14"/>
+
+      <!-- 选择两条记录 -->
+      <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+        <StackPanel>
+          <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+          <StackPanel Grid.Column="0" Margin="0,0,12,0">
+            <TextBlock Text="左边（较早一次）" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+            <ComboBox ItemsSource="{Binding AllRecords}" SelectedItem="{Binding LeftRecord}"
+                      DisplayMemberPath="SummaryWithTime" FontSize="13"/>
+          </StackPanel>
+
+          <TextBlock Grid.Column="1" Text="VS" Foreground="{StaticResource TealBrush}"
+                     FontWeight="Bold" FontSize="16" VerticalAlignment="Center" Margin="0,20,0,0"/>
+
+          <StackPanel Grid.Column="2" Margin="12,0,0,0">
+            <TextBlock Text="右边（较新一次）" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+            <ComboBox ItemsSource="{Binding AllRecords}" SelectedItem="{Binding RightRecord}"
+                      DisplayMemberPath="SummaryWithTime" FontSize="13"/>
+          </StackPanel>
+        </Grid>
+
+        <Button Content="开始对比" Style="{StaticResource PrimaryButton}"
+                HorizontalAlignment="Left" Command="{Binding CompareCommand}" FontSize="14"/>
+        <TextBlock Text="{Binding SummaryText}" Style="{StaticResource MutedText}"
+                   Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13"/>
+      </StackPanel>
+    </Border>
+
+    <!-- 硬件差异 -->
+    <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+      <StackPanel>
+        <TextBlock Text="硬件规格" Style="{StaticResource Title}" Margin="0,0,0,10"/>
+        <ListView ItemsSource="{Binding HardwareDiff}" Background="Transparent" BorderThickness="0">
+          <ListView.View>
+            <GridView>
+              <GridViewColumn Header="项目" Width="120">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Label}" Foreground="{StaticResource NavyBrush}" FontWeight="SemiBold" FontSize="13"/>
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="左边" Width="380">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding LeftValue}" TextWrapping="Wrap" FontSize="13">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Changed}" Value="True">
+                              <Setter Property="Foreground" Value="{StaticResource FailBrush}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="右边" Width="380">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding RightValue}" TextWrapping="Wrap" FontSize="13">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Changed}" Value="True">
+                              <Setter Property="Foreground" Value="{StaticResource OkBrush}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+            </GridView>
+          </ListView.View>
+        </ListView>
+      </StackPanel>
+    </Border>
+
+    <!-- 安全差异 -->
+    <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+      <StackPanel>
+        <TextBlock Text="安全项" Style="{StaticResource Title}" Margin="0,0,0,10"/>
+        <ListView ItemsSource="{Binding SecurityDiff}" Background="Transparent" BorderThickness="0">
+          <ListView.View>
+            <GridView>
+              <GridViewColumn Header="项目" Width="120">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Label}" Foreground="{StaticResource NavyBrush}" FontWeight="SemiBold" FontSize="13"/>
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="左边" Width="380">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding LeftValue}" TextWrapping="Wrap" FontSize="13">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Changed}" Value="True">
+                              <Setter Property="Foreground" Value="{StaticResource FailBrush}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="右边" Width="380">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding RightValue}" TextWrapping="Wrap" FontSize="13">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Changed}" Value="True">
+                              <Setter Property="Foreground" Value="{StaticResource OkBrush}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+            </GridView>
+          </ListView.View>
+        </ListView>
+      </StackPanel>
+    </Border>
+
+    <!-- 软件差异 -->
+    <Border Style="{StaticResource Card}" Margin="0,0,0,0">
+      <StackPanel>
+        <TextBlock Text="已装软件差异" Style="{StaticResource Title}" Margin="0,0,0,10"/>
+        <ListView ItemsSource="{Binding SoftwareDiff}" Background="Transparent" BorderThickness="0">
+          <ListView.View>
+            <GridView>
+              <GridViewColumn Header="类型" Width="90">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Kind}" FontWeight="SemiBold" FontSize="13">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Kind}" Value="新增">
+                              <Setter Property="Foreground" Value="{StaticResource OkBrush}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Kind}" Value="移除">
+                              <Setter Property="Foreground" Value="{StaticResource FailBrush}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Kind}" Value="版本变化">
+                              <Setter Property="Foreground" Value="{StaticResource RunBrush}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="软件名" Width="420">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource NavyBrush}" FontSize="13" TextWrapping="Wrap"/>
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="左边版本" Width="140">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding LeftVersion}" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="右边版本" Width="140">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding RightVersion}" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+            </GridView>
+          </ListView.View>
+        </ListView>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</ScrollViewer>
+</UserControl>

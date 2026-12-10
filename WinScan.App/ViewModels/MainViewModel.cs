@@ -17,12 +17,23 @@ namespace WinScan.ViewModels;
 public class MainViewModel : ObservableObject
 {
     private readonly ScanService _scan = new();
+    private readonly HistoryStore _historyStore = new();
     private CancellationTokenSource? _cts;
     private readonly DispatcherTimer _timer;
     private DateTime _scanStart;
 
     public ObservableCollection<ScanStepItem> Steps { get; } = new();
     public ObservableCollection<string> Logs { get; } = new();
+
+    // 子页视图模型
+    public HistoryViewModel History { get; } = new();
+    public SettingsViewModel Settings { get; } = new();
+    public CompareViewModel Compare { get; } = new();
+    public SummaryViewModel Summary { get; } = new();
+
+    // 记录 start 事件携带的主机信息，供完成时落库
+    private string _pendingHostname = "";
+    private bool _pendingIsAdmin;
 
     public MainViewModel()
     {
@@ -36,6 +47,57 @@ public class MainViewModel : ObservableObject
         OpenReportCommand = new RelayCommand(_ => OpenReport(), _ => HasReport);
         OpenFolderCommand = new RelayCommand(_ => OpenFolder(), _ => HasReport);
         OpenConfigCommand = new RelayCommand(_ => OpenConfig());
+
+        NavGoCommand = new RelayCommand(p => NavigateTo(p as string ?? "scan"));
+
+        // 异步初始化历史库（不阻塞 UI）
+        _ = InitHistoryAsync();
+    }
+
+    private async Task InitHistoryAsync()
+    {
+        try { await _historyStore.InitAsync().ConfigureAwait(true); }
+        catch (Exception ex) { AddLog($"[历史库初始化失败] {ex.Message}"); }
+    }
+
+    // ===== 页面导航 =====
+    private string _currentPage = "scan";
+    public string CurrentPage
+    {
+        get => _currentPage;
+        set
+        {
+            if (Set(ref _currentPage, value))
+            {
+                OnPropertyChanged(nameof(IsPageScan));
+                OnPropertyChanged(nameof(IsPageHistory));
+                OnPropertyChanged(nameof(IsPageSettings));
+                OnPropertyChanged(nameof(IsPageCompare));
+                OnPropertyChanged(nameof(IsPageSummary));
+                OnPageChanged(value);
+            }
+        }
+    }
+    public bool IsPageScan => CurrentPage == "scan";
+    public bool IsPageHistory => CurrentPage == "history";
+    public bool IsPageSettings => CurrentPage == "settings";
+    public bool IsPageCompare => CurrentPage == "compare";
+    public bool IsPageSummary => CurrentPage == "summary";
+
+    public ICommand NavGoCommand { get; }
+
+    private void NavigateTo(string page) => CurrentPage = page;
+
+    private async void OnPageChanged(string page)
+    {
+        try
+        {
+            if (page == "history") await History.RefreshAsync().ConfigureAwait(true);
+            else if (page == "settings") await Settings.RefreshAsync().ConfigureAwait(true);
+            else if (page == "compare") await Compare.RefreshAsync().ConfigureAwait(true);
+            else if (page == "summary") await Summary.RefreshAsync().ConfigureAwait(true);
+        }
+        catch { /* ignore */ }
     }
 
     // ===== 绑定属性 =====
@@ -173,11 +235,41 @@ public class MainViewModel : ObservableObject
             StatusText = result.Ok
                 ? $"采集完成 · 耗时 {result.Sec:0.0}s · 错误 {result.Errors} / 警告 {result.Warnings}"
                 : $"采集完成，但存在 {result.Errors} 个错误项";
+
+            // 落库（含带错误完成的记录，便于事后排查）；报告目录无效则不入库
+            if (!string.IsNullOrEmpty(result.ReportDir))
+            {
+                _ = SaveHistoryAsync(result);
+            }
         }
         else
         {
             StatusText = "采集未能完成";
         }
+    }
+
+    /// <summary>把一次完成的扫描写入历史库。fire-and-forget，但内部异常吞掉并记日志。</summary>
+    private async Task SaveHistoryAsync(ScanResult result)
+    {
+        try
+        {
+            var rec = new HistoryRecord
+            {
+                ScannedAt = DateTime.Now,
+                Hostname = _pendingHostname,
+                Mode = Mode,
+                IsAdmin = _pendingIsAdmin,
+                Redact = Redact,
+                ReportDir = result.ReportDir ?? "",
+                Sec = result.Sec,
+                Errors = result.Errors,
+                Warnings = result.Warnings,
+                Ok = result.Ok,
+            };
+            await _historyStore.InsertAsync(rec).ConfigureAwait(true);
+            AddLog("[已保存到历史记录]");
+        }
+        catch (Exception ex) { AddLog($"[历史记录保存失败] {ex.Message}"); }
     }
 
     private void StopScan()
@@ -191,6 +283,8 @@ public class MainViewModel : ObservableObject
         switch (ev)
         {
             case ScanEventStart s:
+                _pendingHostname = s.Hostname;
+                _pendingIsAdmin = s.IsAdmin;
                 AddLog($"主机 {s.Hostname} · 模式 {s.Mode} · {(s.IsAdmin ? "管理员权限" : "普通权限（部分信息可能缺失）")}");
                 AddLog($"输出目录：{s.OutDir}");
                 break;

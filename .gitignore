@@ -1,4 +1,4 @@
-# .NET / WPF 编译产物
+﻿# .NET / WPF 编译产物
 [Bb]in/
 [Oo]bj/
 out/
@@ -9,3 +9,7 @@ out/
 # 运行时生成
 _reports/
 error.log
+
+
+# IDE
+.vscode/

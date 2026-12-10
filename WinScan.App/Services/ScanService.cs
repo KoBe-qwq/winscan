@@ -40,13 +40,18 @@ public class ScanService
         }
 
         var sb = new StringBuilder();
-        sb.Append("-NoProfile -ExecutionPolicy Bypass -File \"").Append(collector).Append("\" -MachineReadable -NoPause -Mode ").Append(options.Mode);
+        // 关键：先把控制台切到 UTF-8，否则中文 Windows 下 PowerShell 默认用 GBK(936) 输出，
+        // 我们按 UTF-8 解码会得到方块乱码。
+        sb.Append("-NoProfile -ExecutionPolicy Bypass ");
+        sb.Append("-Command \"[Console]::OutputEncoding=[Text.Encoding]::UTF8; $OutputEncoding=[Text.Encoding]::UTF8; ");
+        sb.Append("& '").Append(collector).Append("' -MachineReadable -NoPause -Mode ").Append(options.Mode);
         if (options.Redact) sb.Append(" -Redact");
         if (!string.IsNullOrWhiteSpace(options.OutDir))
         {
             try { Directory.CreateDirectory(options.OutDir); } catch { /* ignore */ }
-            sb.Append(" -OutDir \"").Append(options.OutDir).Append("\"");
+            sb.Append(" -OutDir '").Append(options.OutDir).Append("'");
         }
+        sb.Append('"');
 
         var psi = new ProcessStartInfo
         {

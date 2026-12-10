@@ -9,6 +9,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RootNamespace>WinScan</RootNamespace>
     <AssemblyName>WinScan</AssemblyName>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Version>1.1.0</Version>
     <FileVersion>1.1.0.0</FileVersion>
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
@@ -17,6 +18,11 @@
     <Copyright>Copyright © 2026 Kevin Yu</Copyright>
     <Description>WinScan — 离线、免安装的 Windows 硬件与软件信息采集器（桌面版）</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 历史记录持久化 -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- 采集引擎与配置：随应用一起输出，运行时从 exe 同目录读取 -->
